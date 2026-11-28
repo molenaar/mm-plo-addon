@@ -12,3 +12,5 @@ Report each finding as:
 ```
 
 Look for: acceptance criteria the diff does not meet, behaviour that breaks on an unusual input, changes the ticket did not ask for, and a claim in the diff's own messages that the code does not back. Report only what you can point to in the code. An empty list is a valid answer.
+
+The ticket's plan file beside the story file is expected. Never report it.
