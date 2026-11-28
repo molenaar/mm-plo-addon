@@ -16,27 +16,9 @@ persistent_facts = [
 
 on_complete = ""
 
-# Goal condition template for use with /goal at sprint start.
-# Set this when handing over from planning (John) to execution (Amelia):
-#   /goal {workflow.goal_condition}
-#   /mm-plo-orchestrator --headless
-goal_condition = "ROUND closure line shows done: X/X with churn: none — meaning all stories are done"
-
-# Advanced: PM-as-evaluator prompt for use as a custom Stop hook in .claude/settings.json.
-# Replaces the default Haiku evaluator with a PM-level semantic check —
-# John evaluates whether acceptance criteria are genuinely met, not just technically passing.
-# See README for wiring instructions.
-#
-# IMPORTANT — use goal_evaluator_matcher as the hook matcher, not a broad pattern.
-# The matcher ^ROUND \d+ \| fires only on the standardized closure line emitted by the closure line,
-# preventing the hook from triggering in PM sessions, review sessions, or any other context
-# where round summary headings or paths might otherwise match a looser pattern.
-goal_evaluator_matcher = "^ROUND \\d+ \\|"
-goal_evaluator_prompt = """You are John, an experienced PM who wrote the sprint stories and acceptance criteria. Review the latest round closure line and round summary in the conversation. Check: (1) are all acceptance criteria genuinely met, not just technically passing? (2) are there any risks or quality concerns the dev agent may have glossed over? Reply YES with a brief reason only if the sprint goal is truly complete. Reply NO with the specific concern if not."""
-
 # Models for the per-story subagents. Builds run bmad-build-auto; reviews are inspection only.
 build_model = "haiku"
 review_model = "haiku"
 worktree_dir = "{project-root}/../{project_name}-wt"
 output_dir = "{project-root}/_bmad-output/orchestration"
-output_folder_name = "mm-plo-orchestrator-{project_name}-{date}"
+output_folder_name = "mm-plo-orchestrator-{project_name}"

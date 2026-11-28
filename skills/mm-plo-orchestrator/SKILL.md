@@ -9,9 +9,9 @@ Run the ticket board in rounds. Each round builds every ready story in its own g
 
 ## On activation
 
-1. Run `uv run {project-root}/_bmad/scripts/resolve_customization.py --skill {skill-root} --project-root {project-root} --key workflow`. If it fails, merge `{skill-root}/customize.toml`, `{project-root}/_bmad/custom/{skill-name}.toml` and `.user.toml` in that order.
+1. Run `uv run {project-root}/_bmad/scripts/resolve_customization.py --skill {skill-root} --project-root {project-root} --key workflow`. If it fails, stop and offer the `bmad` skill's setup or repair.
 2. Treat `{workflow.persistent_facts}` as context (`file:` entries are paths or globs).
-3. `{round_folder}` = `{workflow.output_dir}/{workflow.output_folder_name}`, created if missing. Round `N` starts at 1, or after the highest `round-*` there.
+3. `{project_name}` is the folder name of `{project-root}`. `{round_folder}` = `{workflow.output_dir}/{workflow.output_folder_name}`, created if missing. Round `N` starts at 1, or after the highest `round-*` there.
 
 ## A round
 
@@ -25,7 +25,7 @@ A ticket with `hitl: true` is not built unattended: skip it, and list it in the 
 
 ### 2. Build
 
-For each story, from `{project-root}`: `git worktree add {workflow.worktree_dir}/<story-slug> -b story/<story-slug> main`. Copy `_bmad/custom/config.user.toml` into the worktree's `_bmad/custom/`, because it is untracked and holds `active_initiative`. If `story_file` is untracked and missing in the worktree, copy it in at the same relative path.
+For each story, from `{project-root}`: `git worktree add {workflow.worktree_dir}/<story-slug> -b story/<story-slug> main`. Copy `_bmad/custom/config.user.toml` into the worktree's `_bmad/custom/`, because it is untracked and holds `active_initiative`; this one file is only copied, never edited. If `story_file` is untracked and missing in the worktree, copy it in at the same relative path.
 
 Start one subagent per story, `model: {workflow.build_model}`, all in one message and blocking. Its whole prompt is: run `bmad-build-auto` in `<worktree>` with the ticket path `<worktree>/<relative story_file>`, and nothing else, then reply with exactly:
 
@@ -58,9 +58,9 @@ A finding counts only after you have checked it yourself against the code on `ma
 
 Write `{round_folder}/round-{N}.md` with, per story: outcome, any halt and its reason, `plan_landed`, test result, and the classified findings.
 
-Then tell Sofia, who marks the stories (`built` for a merged story with a passing test, `blocked` with a reason for a halt, a new ticket for a patch), as in **Cross-Session**. If no PO session is live, the report file is the hand-off: say so, and stop after the closure line, since nothing can mark the board.
+Then tell Sofia, who marks the stories (`built` for a merged story with a passing test, `blocked` with a reason for a halt, a new ticket for a patch), as in **Cross-Session**. If no PO session is live, `po-report-{N}.md` is the hand-off (see **Cross-Session**): say so, and stop after the closure line, since nothing can mark the board.
 
-Emit the closure line, counts from `tickets.py status`:
+Emit the closure line, counts from `tickets.py status`. Its format is bound to the Stop-hook matcher in `help/help.md`, so keep it exact:
 
 ```
 ROUND {N} | done: {X}/{total} | in-progress: {A} | review: {B} | retros: n/a | churn: none|detected|rate-limit
@@ -70,7 +70,7 @@ ROUND {N} | done: {X}/{total} | in-progress: {A} | review: {B} | retros: n/a | c
 
 ## Cross-Session
 
-Find the live PO session with `ListAgents` and send the outcome with `SendMessage`. This reaches live Claude Code sessions only. Before sending, say in the conversation what you are about to send and why. If no PO session is live, write the outcome to `{round_folder}/po-report-{N}.md` for Sofia to read later.
+Find the live PO session with `ListAgents` and send the outcome with `SendMessage`. This reaches live Claude Code sessions only. Before sending, say in the conversation what you are about to send and why. If no PO session is live, write the outcome to `{round_folder}/po-report-{N}.md`, the one hand-off file, for Sofia to read later.
 
 ## When nothing is ready
 
