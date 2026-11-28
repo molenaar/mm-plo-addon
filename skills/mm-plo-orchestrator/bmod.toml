@@ -1,7 +1,7 @@
 [bmod]
 code = "mplo"
 version = "2.0.0"
-update_source = "github:molenaar/mm-plo-addon/skills/mm-plo-orchestrator"
+update_source = "github:molenaar/mm-plo-addon/skills"
 required_skills = [
   { skill = "bmad", version = "6.13.0-next", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" },
   { skill = "bmod-method", version = "6.13.0-next", source = "github:bmad-code-org/BMAD-METHOD/skills/method" },
