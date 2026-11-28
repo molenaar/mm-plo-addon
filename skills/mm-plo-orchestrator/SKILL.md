@@ -18,19 +18,15 @@ This skill orchestrates deterministic, tracker-first sprint rounds by reading th
 
 ## On Activation
 
-### Step 0: Handle Standalone Registration
-
-If the user passes `setup`, `configure`, or `install`, or the module is not yet registered in `{project-root}/_bmad/config.yaml`, load `assets/module-setup.md` and complete registration before proceeding.
-
 ### Step 1: Resolve the Workflow Block
 
-Run: `python3 {project-root}/_bmad/scripts/resolve_customization.py --skill {skill-root} --key workflow`
+Run: `uv run {project-root}/_bmad/scripts/resolve_customization.py --skill {skill-root} --project-root {project-root} --key workflow`
 
 If the script fails, resolve the `workflow` block yourself by reading these three files in base → team → user order and applying structural merge rules: `{skill-root}/customize.toml`, `{project-root}/_bmad/custom/{skill-name}.toml`, `{project-root}/_bmad/custom/{skill-name}.user.toml`.
 
-### Step 2: Load Config
+### Step 2: Resolve Paths
 
-Load config from `{project-root}/_bmad/config.yaml` and `{project-root}/_bmad/config.user.yaml` if present. Prefer configured values for `{user_name}`, `{communication_language}`, and `{document_output_language}` when available. Resolve `{workflow.output_dir}`, `{workflow.output_folder_name}`, `{workflow.sprint_tracker_path}`, `{workflow.prompt_catalog_path}`, and `{workflow.lane_map_path}`. Treat `{workflow.prompt_catalog_path}` as the repo-owned operations directory and `{workflow.lane_map_path}` as the concrete lane map file inside it.
+Resolve `{workflow.output_dir}`, `{workflow.output_folder_name}`, `{workflow.sprint_tracker_path}`, `{workflow.prompt_catalog_path}`, and `{workflow.lane_map_path}`. Treat `{workflow.prompt_catalog_path}` as the repo-owned operations directory and `{workflow.lane_map_path}` as the concrete lane map file inside it.
 
 ### Step 3: Establish the Workspace
 

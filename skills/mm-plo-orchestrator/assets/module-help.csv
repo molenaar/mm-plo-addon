@@ -1,2 +1,0 @@
-module,skill,display-name,menu-code,description,action,args,phase,preceded-by,followed-by,required,output-location,outputs
-MM PLO Orchestrator,mm-plo-orchestrator,Run Sprint Round,OR,"Orchestrate tracker-first sprint rounds with QA gating.",orchestrate-round,"{-H: headless mode}|{tracker path}|{prompt catalog path}|{lane map path}|{round number}",anytime,,,false,{project-root}/_bmad-output/orchestration,"round summary, lane bundles, dispatch block, closure notes, and tracker state"

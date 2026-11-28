@@ -1,0 +1,10 @@
+[bmod]
+code = "mplo"
+version = "1.5.0"
+update_source = "github:molenaar/mm-plo-addon/skills/mm-plo-orchestrator"
+required_skills = [{ skill = "bmad", version = "6.13.0-next", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
+pre_install_message = ""
+post_install_message = "MM PLO Orchestrator is ready. Use it to coordinate tracker-first sprint rounds, lane dispatch, and QA gating."
+
+# Empty on purpose: the record is in this file, so the module's one skill is this folder.
+[skill]
