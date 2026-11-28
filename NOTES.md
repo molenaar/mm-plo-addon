@@ -5,6 +5,26 @@ formalized (tests, docs, versioning, release) when you're back in this repo.
 
 ---
 
+## 2026-11-28 — mm-plo-orchestrator 2.0.0: rewritten as a thin rounds loop on the v7 ticket system
+
+**Change:** `mm-plo-orchestrator` is now a rounds loop over `tickets.py next`:
+one worktree and one Haiku `bmad-build-auto` subagent per `ready_to_start`
+story, merge to `main` one at a time with the story's test after each merge,
+an inspection-only review from the parent session (own prompt in
+`references/reviewer-prompt.md`, not `bmad-review`), findings checked before
+counting, outcome to Sofia, repeat. Dropped `sprint-status.yaml`, the lane map
+(`docs/operations/` deleted), `stories.yaml`, tracker write-back, QA, retro and
+manual-verification lanes. Kept the closure line (`retros: n/a`), churn
+detection, headless JSON and a short Cross-Session section.
+
+**Open:** unverified on a real board. Two assumptions to check on the first
+round: that a Haiku subagent can run `bmad-build-auto`, which itself needs
+subagents (otherwise every build halts `blocked: no subagents`, and the round
+report shows it), and where the plan file lands relative to its ticket after a
+merge (logged per story as `plan_landed`). Nothing committed or pushed.
+
+---
+
 ## 2026-08-17 (9) — tmux-menu.sh: resynced from project-scaffold (the real source of truth)
 
 **Trigger:** After hand-editing `mm-plo-addon`'s copy in entry (8), learned

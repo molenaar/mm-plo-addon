@@ -1,6 +1,6 @@
 [bmod]
 code = "mplo"
-version = "1.5.0"
+version = "2.0.0"
 update_source = "github:molenaar/mm-plo-addon/skills/mm-plo-orchestrator"
 required_skills = [{ skill = "bmad", version = "6.13.0-next", source = "github:bmad-code-org/BMAD-METHOD/skills/core-tools" }]
 pre_install_message = ""

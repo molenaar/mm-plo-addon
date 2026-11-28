@@ -2,99 +2,59 @@
 
 A [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) addon, built with [BMad Builder](https://bmad-builder-docs.bmad-method.org/), that adds tracker-first parallel sprint orchestration to a BMad project.
 
-**What it gives you:** `mm-plo-orchestrator` reads your `sprint-status.yaml` tracker and dispatches dev, review, QA, and retrospective lanes in parallel — stories advance independently instead of one at a time.
+**What it gives you:** `mm-plo-orchestrator` runs the v7 ticket board in rounds. Each round it builds every ready story in parallel, each in its own git worktree, merges the branches to `main`, reviews them, and reports to Sofia, who marks the stories. It repeats until nothing is ready.
 
-**Why use it:** once John has planned epics and stories, this turns execution from "wait for story 1 to finish before starting story 2" into several stories moving through dev → review → QA at once, with John watching progress in his own loop.
+**Why use it:** once Sofia has readied tickets, this turns execution from "wait for story 1 to finish before starting story 2" into several stories building at once, with the ticket tree as the only state.
 
 ## What’s inside
 
-- `skills/mm-plo-orchestrator/` — tracker-first sprint orchestration (dispatches `bmad-build-auto` per story across parallel lanes; see [docs/build-integration.md](docs/build-integration.md))
+- `skills/mm-plo-orchestrator/` — the rounds loop (see [docs/build-integration.md](docs/build-integration.md))
 - `.claude-plugin/marketplace.json` — standalone distribution manifest at repo root
 
-## Lanes run in parallel, not sequentially
+## Stories run in parallel
 
-`mm-plo-orchestrator` doesn't work through stories one at a time. Each round, it reads `docs/operations/lane-map.yaml` alongside `sprint-status.yaml` to see which stories can start *now* versus which are waiting on one specific dependency. A populated lane map looks something like this:
+Each round starts with `tickets.py next`. Every `ready_to_start` story, meaning every story whose prerequisites are done or in review, gets its own worktree and branch and its own subagent running `bmad-build-auto` with only the ticket path. Dependencies live in the tickets (`after`), not in a separate map. A story that depends on another starts in a later round, once Sofia has marked its prerequisite.
 
-```yaml
-lanes:
-  - id: 1-1-user-authentication
-    depends_on: []
-  - id: 1-2-account-management
-    depends_on: []
-  - id: 1-3-password-reset
-    depends_on: ["1-1-user-authentication"]
-  - id: 1-4-session-persistence
-    depends_on: ["1-1-user-authentication"]
-```
+Each round then:
 
-`1-1` and `1-2` start immediately — neither depends on anything. `1-3` and `1-4` only wait on `1-1`, specifically — not on `1-2`, and not on each other. The moment `1-1` clears review, both can start, independently, in the same round. Dependencies gate individual stories, not the round as a whole — that's the entire model.
+1. merges the built branches to `main` one at a time, running each story's test after its merge and stopping on a conflict;
+2. reviews each merged story from the parent session, with one inspection-only subagent per story, and checks every finding before counting it;
+3. reports to Sofia, who marks the stories, and starts the next round.
 
-(This repo's own `docs/operations/lane-map.yaml` ships empty — it's a template. A real project populates it once epics and stories exist.)
+When nothing is ready it lists the blocked and in-progress tickets instead of just stopping. Every halt appears in the round report.
 
 ## Tutorial
 
-New to this addon? [docs/tutorial.md](docs/tutorial.md) walks through installing it and running a full sprint round — two terminals, scoping a round with John, and why stories advance in parallel rather than one at a time.
+New to this addon? [docs/tutorial.md](docs/tutorial.md) walks through installing it and running a full round.
 
-## Recommended: BMAD Viewer for VS Code
+## Suggested setup: two terminals
 
-The **[BMAD Viewer](https://marketplace.visualstudio.com/items?itemName=rdudiver.bmad-viewer-vscode)** is essential for keeping the human in the loop while the orchestrator runs.
-
-- **Kanban dashboard** — reads directly from `sprint-status.yaml` so you see story status updates in real time as PLO advances lanes
-- **Round summaries** — search and browse all `.md` files in `_bmad-output` rendered as HTML, including every `round-summary.md` the orchestrator produces
-- **Human gate** — review the kanban after John populates epics and before handing off to PLO; if the board looks wrong, fix it before setting a `/goal`
-
-Install it from the VS Code marketplace before running your first sprint.
-
-## Suggested Sprint Setup: Two Terminals + Viewer
-
-Set and forget. Open two Claude Code terminals and the BMAD Viewer, then step back and watch.
-
-**Terminal 1 — PLO executes the sprint**
-
-After John finishes planning and you've reviewed the kanban:
+**Terminal 1 — the orchestrator**
 
 ```
 /mm-plo-orchestrator --headless
 ```
 
-PLO dispatches `bmad-build-auto` directly per lane (not through Amelia's persona — her menu routes to the interactive `bmad-build`, which would stall waiting for a human that isn't there) and runs parallel rounds — dev, review, QA, and retrospective lanes — continuing round after round by itself until the tracker runs out of eligible lanes, at which point it stops and surfaces why. No `/goal` or external loop needed; the tracker itself is what paces it. Each round ends with a closure line so you can follow progress. See [docs/build-integration.md](docs/build-integration.md) for how this fits together with upstream BMad's own build workflow.
+Each round ends with a closure line, `ROUND {N} | done | in-progress | review | retros: n/a | churn`, so you can follow progress. `churn: detected` or `churn: rate-limit` means action is needed sooner. Reports are written under `_bmad-output/orchestration`.
 
-**Terminal 2 — John, on demand**
+**Terminal 2 — Sofia, on demand**
 
 ```
-/bmad-agent-pm
+/bmad-agent-po
 ```
 
-No loop — ask John for a status/risk read whenever you want one. The natural moment is right when PLO stops with nothing active (see Terminal 1): that's when there's actually something new for him to weigh in on, not an arbitrary timer.
-
-Real projects typically keep more of the team available the same way — Mary (`bmad-agent-analyst`), Winston (`bmad-agent-architect`), and a UX designer (e.g. `bmad-agent-ux-designer`), each in their own terminal, none looping, all on demand. PLO can also ping any of them directly mid-round when a lane is blocked on something in their lane — see Cross-Session Coordination in `mm-plo-orchestrator`'s `SKILL.md`.
-
-*(John as a Stop-hook goal evaluator was attempted and deferred — a prompt-based hook caused an endless loop in his own terminal. See `NOTES.md` if you want to pick that idea back up.)*
-
-**You — watch and unblock**
-
-- **BMAD Viewer**: kanban updates as stories advance, round summaries available in the search panel
-- **Terminal 1**: closure lines show round-by-round progress; a stop with nothing active is your cue to check with John; `churn: detected` or `churn: rate-limit` means action needed sooner
-
-Your only job mid-sprint is to unblock what neither PLO nor John can resolve alone.
+Keep Sofia live: the orchestrator finds her with `ListAgents` and sends each round's outcome with `SendMessage`, and she marks the stories. With no live PO session it writes the outcome to a report file in the round folder and stops, because nothing can mark the board. Other personas can run the same way, on demand.
 
 ## Install
 
-Install from this repository with the BMad installer:
-
 ```bash
-npx bmad-method install --custom-source https://github.com/molenaar/mm-plo-addon --tools claude-code --yes
+npx skills add molenaar/mm-plo-addon --skill mm-plo-orchestrator
+bmad setup mplo
 ```
-
-Then run `mm-plo-orchestrator` and use `setup` or `configure` to register config and help entries.
 
 ## Update
 
-If you already have a previous version of this addon installed in a project, run the same command with `--action update`:
-
-```bash
-npx bmad-method install --custom-source https://github.com/molenaar/mm-plo-addon --tools claude-code --yes --action update
-```
+Run the same `npx skills add` command again, then `bmad setup mplo`.
 
 ## Development
 
