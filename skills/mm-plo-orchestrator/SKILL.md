@@ -36,6 +36,8 @@ plan: <path of the plan file>
 test: <command that proves this story, or none>
 ```
 
+After each reply, a follow-up's included, if its `plan` path is outside `<worktree>`, take it relative to `{project-root}` as `<rel>`. If `<rel>` is tracked on `main` (`git cat-file -e HEAD:<rel>`), or exists in the worktree with different content, halt `plan conflict: <rel>` and touch nothing. Otherwise move it to `<worktree>/<rel>` and record `plan_moved: yes` (otherwise `no`).
+
 A reply that is missing, malformed, or says `blocked` or `halt` is a **halt**: do not merge that story. A story whose build never started is a halt too. For every halt, run `tickets.py --project-root <worktree> find <ref>` and take `blocked_reason` from its plan, with the plan's `## Auto Run Result`, else the reply's `halt_reason`. When the ticket has no plan because the run did not resolve it, read the newest `bmad-build-auto-result-*.md` in the worktree's initiative folder (`{output_folder}/{active_initiative}`) instead. Keep these texts verbatim for the report, and leave the story for Sofia to mark `blocked` so the next round does not start it again.
 
 **Check the worktree** of each built story with `git status --porcelain`, ignoring your own copies (`config.user.toml`, a copied `story_file`). Nothing: continue. Only the story's own plan file (`find`'s `plan`): `git add -- <plan>` and commit it on the story branch. Anything else: halt `dirty worktree: <file names>`, do not merge, and leave the worktree in place.
@@ -48,7 +50,7 @@ Merge each built branch to `main` one at a time, in ticket order, recording `mai
 
 - **Conflict:** `git merge --abort`, stop merging, and report the story and files. Leave every remaining worktree and branch in place.
 - **Test:** on the merged tree, before anything is committed, run that story's `verify` (or the build's `test` when `verify` is empty). On a pass, `git commit --no-edit`. On a fail, `git merge --abort`, record the story as a halt with the output, and carry on with the next branch. No command at all is recorded as `no test`, never as a pass, and the merge is committed with that flagged in the report.
-- **Plan:** after the merge, check whether the reported `plan` file exists beside its ticket on `main`, and record `plan_landed: yes|no` for the story.
+- **Plan:** `plan_landed: yes` only when `git cat-file -e HEAD:<rel>` succeeds after the story's merge commit, `<rel>` being the plan's path relative to `{project-root}`; an untracked file, or a story not merged, is `no`.
 
 Remove the worktree and branch of each story merged cleanly: delete your own copies, then `git worktree remove <path>`, never `--force`, and `git branch -d story/<slug>`. If removal refuses, leave it and list it in the report.
 
@@ -60,7 +62,7 @@ A finding counts only after you have checked it yourself against the code on `ma
 
 ### 5. Report
 
-Write `{round_folder}/round-{N}.md` with, per story: outcome, any halt with its `blocked_reason`, `plan_landed`, `followups`, test result, the plan's `deferred` list, and the classified findings.
+Write `{round_folder}/round-{N}.md` with, per story: outcome, any halt with its `blocked_reason`, `plan_landed`, `plan_moved`, `followups`, test result, the plan's `deferred` list, and the classified findings.
 
 Then tell Sofia, who marks the stories (`built` for a merged story with a passing test, `blocked` with a reason for a halt, a new ticket for a patch), as in **Cross-Session**. If no PO session is live, `po-report-{N}.md` is the hand-off (see **Cross-Session**): say so, and stop after the closure line, since nothing can mark the board.
 
@@ -82,7 +84,7 @@ Do not just stop. Run `tickets.py next` once more and report its `in_progress` a
 
 ## Headless
 
-With `--headless`, return one JSON object per run: `status`, `round`, `stories` (each `{ref, outcome, halt_reason, blocked_reason, plan_landed, followups}`, outcome `skipped-hitl`, `skipped-plan-checkpoint` or `paused-done-checkpoint` where those apply), `halts`, `stories_done`, `stories_total`, `retros_done` and `retros_total` (null), `churn`, `workspace`, `outputs`, and `blocked_reason` when stopped.
+With `--headless`, return one JSON object per run: `status`, `round`, `stories` (each `{ref, outcome, halt_reason, blocked_reason, plan_landed, plan_moved, followups}`, outcome `skipped-hitl`, `skipped-plan-checkpoint` or `paused-done-checkpoint` where those apply), `halts`, `stories_done`, `stories_total`, `retros_done` and `retros_total` (null), `churn`, `workspace`, `outputs`, and `blocked_reason` when stopped.
 
 ## Constraints
 
