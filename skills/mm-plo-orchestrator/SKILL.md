@@ -21,13 +21,13 @@ Require a clean `main`: on branch `main` with `git status --porcelain --untracke
 
 `uv run {project-root}/_bmad/method/scripts/tickets.py --project-root {project-root} next`. Take every `ready_to_start` row. For each, `tickets.py find <ref>` gives `story_file`, `plan`, `verify`, `hitl`; keep them as the story's record.
 
-A ticket with `hitl: true` is not built unattended: skip it, and list it in the report and JSON as `skipped-hitl` with its ref and title, for a human to take. If no buildable row is left, go to **When nothing is ready**.
+A ticket with `hitl: true` or a `plan_checkpoint` on its row is not built unattended: skip it, and list it in the report and JSON as `skipped-hitl` or `skipped-plan-checkpoint` with its ref and title, for a human to take. A row with `done_checkpoint` is built, and pauses the loop in step 5. If no buildable row is left, go to **When nothing is ready**.
 
 ### 2. Build
 
 For each story, from `{project-root}`: `git worktree add {workflow.worktree_dir}/<story-slug> -b story/<story-slug> main`. Copy `_bmad/custom/config.user.toml` into the worktree's `_bmad/custom/`, because it is untracked and holds `active_initiative`; this one file is only copied, never edited. If `story_file` is untracked and missing in the worktree, copy it in at the same relative path.
 
-Start one subagent per story, `model: {workflow.build_model}`, all in one message and blocking. Its whole prompt is: run `bmad-build-auto` in `<worktree>` with the ticket path `<worktree>/<relative story_file>`, and nothing else, then reply with exactly:
+Start one subagent per story, `model: {workflow.build_model}`, all in one message and blocking. Its whole prompt is `Work in <worktree>. Run bmad-build-auto on ticket <ref>.` plus the reply format below. Keep the word `ticket`: a bare ref is read as a loose description, and its plan never reaches the tree. It replies with exactly:
 
 ```
 status: <built|blocked|halt>
@@ -36,7 +36,11 @@ plan: <path of the plan file>
 test: <command that proves this story, or none>
 ```
 
-A reply that is missing, malformed, or says `blocked` or `halt` is a **halt**: keep its reason verbatim for the report and do not merge that story. A story whose build never started is a halt too.
+A reply that is missing, malformed, or says `blocked` or `halt` is a **halt**: do not merge that story. A story whose build never started is a halt too. For every halt, run `tickets.py --project-root <worktree> find <ref>` and take `blocked_reason` from its plan, with the plan's `## Auto Run Result`, else the reply's `halt_reason`. When the ticket has no plan because the run did not resolve it, read the newest `bmad-build-auto-result-*.md` in the worktree's initiative folder (`{output_folder}/{active_initiative}`) instead. Keep these texts verbatim for the report, and leave the story for Sofia to mark `blocked` so the next round does not start it again.
+
+**Check the worktree** of each built story with `git status --porcelain`, ignoring your own copies (`config.user.toml`, a copied `story_file`). Nothing: continue. Only the story's own plan file (`find`'s `plan`): `git add -- <plan>` and commit it on the story branch. Anything else: halt `dirty worktree: <file names>`, do not merge, and leave the worktree in place.
+
+**Follow-up.** Read `followup_review_recommended` from the plan's frontmatter. When it is `true`, start one more worker with the same prompt in the same worktree, once per story per round, then check the worktree again. Record `followups: n`; a second `true` goes into the report as a residual risk.
 
 ### 3. Merge
 
@@ -46,7 +50,7 @@ Merge each built branch to `main` one at a time, in ticket order, recording `mai
 - **Test:** on the merged tree, before anything is committed, run that story's `verify` (or the build's `test` when `verify` is empty). On a pass, `git commit --no-edit`. On a fail, `git merge --abort`, record the story as a halt with the output, and carry on with the next branch. No command at all is recorded as `no test`, never as a pass, and the merge is committed with that flagged in the report.
 - **Plan:** after the merge, check whether the reported `plan` file exists beside its ticket on `main`, and record `plan_landed: yes|no` for the story.
 
-Remove the worktree and branch of each story merged cleanly.
+Remove the worktree and branch of each story merged cleanly: delete your own copies, then `git worktree remove <path>`, never `--force`, and `git branch -d story/<slug>`. If removal refuses, leave it and list it in the report.
 
 ### 4. Review
 
@@ -56,7 +60,7 @@ A finding counts only after you have checked it yourself against the code on `ma
 
 ### 5. Report
 
-Write `{round_folder}/round-{N}.md` with, per story: outcome, any halt and its reason, `plan_landed`, test result, and the classified findings.
+Write `{round_folder}/round-{N}.md` with, per story: outcome, any halt with its `blocked_reason`, `plan_landed`, `followups`, test result, the plan's `deferred` list, and the classified findings.
 
 Then tell Sofia, who marks the stories (`built` for a merged story with a passing test, `blocked` with a reason for a halt, a new ticket for a patch), as in **Cross-Session**. If no PO session is live, `po-report-{N}.md` is the hand-off (see **Cross-Session**): say so, and stop after the closure line, since nothing can mark the board.
 
@@ -66,7 +70,7 @@ Emit the closure line, counts from `tickets.py status`. Its format is bound to t
 ROUND {N} | done: {X}/{total} | in-progress: {A} | review: {B} | retros: n/a | churn: none|detected|rate-limit
 ```
 
-`churn: detected` when the round advanced no story, or when the next `tickets.py next` returns the same buildable stories still `ready_to_start` (not counting `hitl` ones), meaning Sofia has not marked them yet: stop and say so. `churn: rate-limit` when an API rate limit interrupted the round. Otherwise start round `N+1` at step 1.
+`churn: detected` when the round advanced no story, or when the next `tickets.py next` returns the same buildable stories still `ready_to_start` (not counting skipped ones), meaning Sofia has not marked them yet: stop and say so. `churn: rate-limit` when an API rate limit interrupted the round. When a merged story's row had `done_checkpoint`, stop instead, with outcome `paused-done-checkpoint` for that ref; re-running the skill continues. Otherwise start round `N+1` at step 1.
 
 ## Cross-Session
 
@@ -78,12 +82,12 @@ Do not just stop. Run `tickets.py next` once more and report its `in_progress` a
 
 ## Headless
 
-With `--headless`, return one JSON object per run: `status`, `round`, `stories` (each `{ref, outcome, halt_reason, plan_landed}`, outcome `skipped-hitl` for a skipped ticket), `halts`, `stories_done`, `stories_total`, `retros_done` and `retros_total` (null), `churn`, `workspace`, `outputs`, and `blocked_reason` when stopped.
+With `--headless`, return one JSON object per run: `status`, `round`, `stories` (each `{ref, outcome, halt_reason, blocked_reason, plan_landed, followups}`, outcome `skipped-hitl`, `skipped-plan-checkpoint` or `paused-done-checkpoint` where those apply), `halts`, `stories_done`, `stories_total`, `retros_done` and `retros_total` (null), `churn`, `workspace`, `outputs`, and `blocked_reason` when stopped.
 
 ## Constraints
 
 - Tickets are the source of truth. Never write a tracker file or mark a ticket yourself: Sofia marks.
 - Every halt appears in the round report and the headless JSON. A halt is never folded into a count.
 - One merge at a time, nothing after a conflict, and `main` is never reset: a failed merge is aborted before it is committed.
-- A `hitl` ticket is never built unattended.
+- A `hitl` or `plan_checkpoint` ticket is never built unattended.
 - Upstream skills stay authoritative; this skill orchestrates and does not copy their logic.
