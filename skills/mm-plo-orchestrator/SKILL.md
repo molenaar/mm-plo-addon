@@ -25,7 +25,7 @@ A ticket with `hitl: true` or a `plan_checkpoint` on its row is not built unatte
 
 ### 2. Build
 
-Start one subagent per story with `isolation: "worktree"` and `model: {workflow.build_model}`, all in one message; the harness runs them asynchronously and sends a notice per worker. The harness creates each worktree under `.claude/worktrees/` on branch `worktree-agent-<id>`, from the local `HEAD` when Claude Code's `worktree.baseRef` is `head` (required, see `help/help.md`). Its whole prompt is `Stay in your worktree; never write to the main checkout. Run bmad-build-auto on ticket <ref>.` plus the reply format below. Keep the word `ticket`: a bare ref is read as a loose description, and its plan never reaches the tree. It replies with exactly:
+Start one subagent per story with `isolation: "worktree"` and `model: {workflow.build_model}`, all in one message; the harness runs them asynchronously and sends a notice per worker. The harness creates each worktree under `.claude/worktrees/` on branch `worktree-agent-<id>`, from the local `HEAD` when Claude Code's `worktree.baseRef` is `head` (required, see `help/help.md`). Its whole prompt is `Stay in your worktree; never write to the main checkout. Run bmad-build-auto on ticket <ref>.` plus the reply format below. `<ref>` is the row's `ref` verbatim (for example `1`), never a file path: a path into the main checkout pulls the run into it. Keep the word `ticket`: a bare ref is read as a loose description, and its plan never reaches the tree. It replies with exactly:
 
 ```
 status: <built|blocked|halt>
