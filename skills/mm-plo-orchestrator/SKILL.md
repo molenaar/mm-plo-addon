@@ -74,7 +74,7 @@ Write `{round_folder}/round-{N}.md` with, per story: outcome, any halt with its 
 
 Then tell Sofia, as in **Cross-Session**, what needs a mark: a halt (`blocked`, with its reason) and a patch (a new ticket). A merged story already reads `built` from its plan; `done` is for Sofia or the user to accept. If no PO session is live, `po-report-{N}.md` is the hand-off: say so, and stop after the closure line only when something needs a mark (a halt, a patch, or a story whose ticket does not read `built`); otherwise go on.
 
-Emit the closure line, counts from `tickets.py status`. Its format is bound to the Stop-hook matcher in `help/help.md`, so keep it exact:
+Emit the closure line from the `counts` of `tickets.py status` only, never from `next` (its `in_progress` group also lists built stories): `done` = `counts.done`, `in-progress` = `counts.in-progress`, `review` = `counts.review`, total = `counts.total`, an absent key being 0. Its format is bound to the Stop-hook matcher in `help/help.md`, so keep it exact:
 
 ```
 ROUND {N} | done: {X}/{total} | in-progress: {A} | review: {B} | retros: n/a | churn: none|detected|rate-limit
