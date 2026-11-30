@@ -39,7 +39,7 @@ test: <command that proves this story, or none>
 
 Take `<worktree>` and `<branch>` from the reply, confirmed in `git worktree list`; a mismatch is a halt. At the completion notice the branch tip is final, so use it; if it differs from the reported `commit`, record `late-commit: <commit>..<tip>` and go on. If `R0` is not an ancestor of `<branch>` (`git merge-base --is-ancestor R0 <branch>`), halt `stale base`: `worktree.baseRef` is not `head`.
 
-After each finished run, a follow-up's included, let `<plan>` be `find`'s `plan` path relative to `{project-root}` (beside the ticket) and `<src>` the reported `plan`. If `<src>` is not `<worktree>/<plan>`, whether outside the worktree or elsewhere in it: when `<plan>` is tracked on `main` (`git cat-file -e HEAD:<plan>`) or exists in the worktree with different content, halt `plan conflict: <plan>` and touch nothing; otherwise move `<src>` to `<worktree>/<plan>` (`git mv` when tracked) and record `plan_moved: yes` (otherwise `no`).
+After each finished run, a follow-up's included, and before any check of `main`, let `<plan>` be `find`'s `plan` path relative to `{project-root}` (beside the ticket) and `<src>` the reported `plan`. If `<src>` is not `<worktree>/<plan>`, whether outside the worktree or elsewhere in it: when `<plan>` is tracked on `main` (`git cat-file -e HEAD:<plan>`) or exists in the worktree with different content, halt `plan conflict: <plan>` and touch nothing; otherwise move `<src>` to `<worktree>/<plan>` (`git mv` when tracked) and record `plan_moved: yes` (otherwise `no`).
 
 A reply is not the end of the worker: record its agent id at launch and treat the story as finished only on the harness's completion notice (`<task-notification>` with that id, status `completed`). A failed or killed notice is a halt.
 
@@ -51,7 +51,7 @@ A reply that is missing, malformed, or says `blocked` or `halt` is a **halt**: d
 
 ### 3. Merge
 
-Before each merge, check `main`. `git status --porcelain`, ignoring `.claude/worktrees/`, must equal `baseline`, else record `worktree escape: <files>`. `git log --first-parent --no-merges R0..HEAD` must be empty, else record `built-on-main: <sha> <subject>`: that story is not merged, merging stops, and `main` is never rewritten. An escaped file identical to the same path in a story's worktree (`git hash-object`) is removed from `main` (`rm`, or `git restore --staged --worktree -- <file>` when tracked); any other escaped file stays, is named in the report, and its story is not merged.
+Before each merge, check `main`. `git status --porcelain`, ignoring `.claude/worktrees/`, must equal `baseline`, else record `worktree escape: <files>`. `git log --first-parent --no-merges R0..HEAD` must be empty, else record `built-on-main: <sha> <subject>`: that story is not merged, merging stops, and `main` is never rewritten. The plan, wherever it was written, has been moved above and is never an escape. An escaped file whose content is identical to any file on a story's branch, at whatever path (`git hash-object` against `git ls-tree -r <branch>`), is removed from `main` (`rm`, or `git restore --staged --worktree -- <file>` when tracked); any other escaped file stays, is named in the report, and its story is not merged.
 
 Merge each finished, built branch to `main` one at a time, in ticket order, recording `main`'s commit first: `git merge --no-ff --no-commit <branch>`. Never `git reset --hard`.
 
