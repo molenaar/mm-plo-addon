@@ -10,6 +10,8 @@ It is already thinner than the v6 version: BMAD v7 took over the ticket board, t
 
 BMAD builds one ticket per run with `bmad-build-auto`. To work through a list, BMAD's Amelia runs the ready stories one at a time, in order. PLO takes the same seat and runs them side by side, each in its own Claude Code worktree, then merges them to `main` one at a time. The worker is the same in both.
 
+**Parallel only where it is possible: a story that depends on another (`after` in its ticket) waits for a later round, so dependent stories are still built in order.**
+
 ```mermaid
 flowchart LR
     S["Sofia:<br/>stories ready"] --> AM["BMAD default: Amelia<br/>one story at a time"]
@@ -65,7 +67,7 @@ Each round PLO:
 4. reviews each merged story;
 5. reports to Sofia, or to `po-report-N.md` when she is not running.
 
-A story that depends on another starts in a later round. Reports are written under `_bmad-output/orchestration`. PLO never marks a story done.
+Reports are written under `_bmad-output/orchestration`. PLO never marks a story done.
 
 A first run, step by step: [docs/tutorial.md](docs/tutorial.md).
 

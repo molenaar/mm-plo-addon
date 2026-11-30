@@ -27,6 +27,10 @@ the same in both.
 PLO is a bridge: it is meant to be used until BMAD offers parallel builds
 itself.
 
+Parallel only where it is possible: a story that depends on another (`after` in
+its ticket) waits for a later round, so dependent stories are still built in
+order.
+
 ```mermaid
 flowchart TD
     S["Sofia: stories ready in the ticket tree"]
@@ -39,7 +43,7 @@ flowchart TD
         W2 --> AS["Amelia's summary"]
     end
     subgraph PLO["With PLO"]
-        PL["PLO takes every ready story<br/>as one round"]
+        PL["PLO takes every ready story<br/>as one round<br/>(dependent stories wait)"]
         PL --> P1["bmad-build-auto ticket 1<br/>own worktree"]
         PL --> P2["bmad-build-auto ticket 2<br/>own worktree"]
         P1 --> M["Check, merge one at a time,<br/>test, review"]
