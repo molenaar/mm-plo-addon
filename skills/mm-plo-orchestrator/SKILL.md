@@ -37,7 +37,7 @@ plan: <path of the plan file>
 test: <command that proves this story, or none>
 ```
 
-Take `<worktree>` and `<branch>` from the reply, confirmed in `git worktree list`; a mismatch is a halt. Before you touch the branch, `git rev-parse <branch>` must equal the reported `commit`, else halt `tip moved: <tip>`; your own plan commit then becomes the expected tip. If `R0` is not an ancestor of `<branch>` (`git merge-base --is-ancestor R0 <branch>`), halt `stale base`: `worktree.baseRef` is not `head`.
+Take `<worktree>` and `<branch>` from the reply, confirmed in `git worktree list`; a mismatch is a halt. At the completion notice the branch tip is final, so use it; if it differs from the reported `commit`, record `late-commit: <commit>..<tip>` and go on. If `R0` is not an ancestor of `<branch>` (`git merge-base --is-ancestor R0 <branch>`), halt `stale base`: `worktree.baseRef` is not `head`.
 
 After each finished run, a follow-up's included, let `<plan>` be `find`'s `plan` path relative to `{project-root}` (beside the ticket) and `<src>` the reported `plan`. If `<src>` is not `<worktree>/<plan>`, whether outside the worktree or elsewhere in it: when `<plan>` is tracked on `main` (`git cat-file -e HEAD:<plan>`) or exists in the worktree with different content, halt `plan conflict: <plan>` and touch nothing; otherwise move `<src>` to `<worktree>/<plan>` (`git mv` when tracked) and record `plan_moved: yes` (otherwise `no`).
 
@@ -58,7 +58,7 @@ Merge each finished, built branch to `main` one at a time, in ticket order, reco
 - **Conflict:** `git merge --abort`, stop merging, and report the story and files. Leave every remaining worktree and branch in place.
 - **Test:** on the merged tree, before anything is committed, run that story's `verify` (or the build's `test` when `verify` is empty). On a pass, `git commit -m "Merge story <ref> <title> (<branch>)"`. On a fail, `git merge --abort`, record the story as a halt with the output, and carry on with the next branch. No command at all is recorded as `no test`, never as a pass, and the merge is committed with that flagged in the report.
 - **Plan:** `plan_landed: yes` only when `git cat-file -e HEAD:<plan>` succeeds after the story's merge commit; an untracked file, a plan not at `<plan>`, or a story not merged, is `no`.
-- **Late commits:** after the commit, `git rev-list main..<branch>` must be empty. If not, record `late-commit: <sha>` and merge the rest the same way; halt that story if that merge conflicts or fails its test.
+- **Branch moved:** after the commit, `git rev-list main..<branch>` must still be empty. If not, the branch moved during the merge: record `late-commit: <sha>` and halt that story.
 
 Once a story is merged (`git rev-list main..<branch>` empty), remove its worktree and branch: `git worktree remove <path>`, then `git branch -d <branch>`, never `--force`. A worktree that refuses (locked, dirty) stays; list each remaining `<path> <branch>` with the reason in the report, and never unlock or delete it.
 
