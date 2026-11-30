@@ -92,7 +92,7 @@ Do not just stop. Run `tickets.py next` once more and report its `in_progress` a
 
 ## Headless
 
-With `--headless`, return one JSON object per run: `status`, `round`, `stories` (each `{ref, outcome, halt_reason, blocked_reason, branch, plan_landed, plan_moved, late_commit, followups}`, outcome `skipped-hitl`, `skipped-plan-checkpoint` or `paused-done-checkpoint` where those apply), `halts`, `stories_done`, `stories_total`, `retros_done` and `retros_total` (null), `churn`, `workspace`, `outputs`, and `blocked_reason` when stopped.
+With `--headless`, read `{skill-root}/references/headless.md` and return that one JSON object per run.
 
 ## Constraints
 
