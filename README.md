@@ -2,7 +2,7 @@
 
 A [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) addon, built with [BMad Builder](https://bmad-builder-docs.bmad-method.org/), that adds tracker-first parallel sprint orchestration to a BMad project.
 
-**What it gives you:** `mm-plo-orchestrator` runs the v7 ticket board in rounds. Each round it builds every ready story in parallel, each in its own git worktree, merges the branches to `main`, reviews them, and reports to Sofia, who marks the stories. It repeats until nothing is ready.
+**What it gives you:** `mm-plo-orchestrator` runs the v7 ticket board in rounds. Each round it builds every ready story in parallel, each in its own Claude Code worktree, merges the branches to `main`, reviews them, and reports to Sofia, who marks the stories. It repeats until nothing is ready.
 
 **Why use it:** once Sofia has readied tickets, this turns execution from "wait for story 1 to finish before starting story 2" into several stories building at once, with the ticket tree as the only state.
 
@@ -13,7 +13,7 @@ A [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) addon, built with 
 
 ## Stories run in parallel
 
-Each round starts with `tickets.py next`. Every `ready_to_start` story, meaning every story whose prerequisites are done or in review, gets its own worktree and branch and its own subagent running `bmad-build-auto` with only the ticket path. Dependencies live in the tickets (`after`), not in a separate map. A story that depends on another starts in a later round, once Sofia has marked its prerequisite.
+Each round starts with `tickets.py next`. Every `ready_to_start` story, meaning every story whose prerequisites are done or in review, gets its own worktree (`isolation: "worktree"`) and its own subagent running `bmad-build-auto` on that ticket. Dependencies live in the tickets (`after`), not in a separate map. A story that depends on another starts in a later round, once Sofia has marked its prerequisite.
 
 Each round then:
 
@@ -51,6 +51,8 @@ Keep Sofia live: the orchestrator finds her with `ListAgents` and sends each rou
 npx skills add molenaar/mm-plo-addon --skill mm-plo-orchestrator
 bmad setup mplo
 ```
+
+Requires BMAD 7.1.0 or later and the Claude Code setting `worktree.baseRef: "head"`, so workers branch from your local `HEAD`. See `skills/mm-plo-orchestrator/help/help.md` for the full prerequisites.
 
 ## Update
 

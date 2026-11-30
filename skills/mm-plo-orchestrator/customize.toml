@@ -19,6 +19,5 @@ on_complete = ""
 # Models for the per-story subagents. Builds run bmad-build-auto; reviews are inspection only.
 build_model = "haiku"
 review_model = "haiku"
-worktree_dir = "{project-root}/../{project_name}-wt"
 output_dir = "{project-root}/_bmad-output/orchestration"
 output_folder_name = "mm-plo-orchestrator-{project_name}"
