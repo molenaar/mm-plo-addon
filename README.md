@@ -1,6 +1,6 @@
 # mm-plo-addon
 
-A [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) addon, built with [BMad Builder](https://bmad-builder-docs.bmad-method.org/), that adds tracker-first parallel sprint orchestration to a BMad project.
+A [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) addon, authored with the BMAD v7 Toolsmith, that adds tracker-first parallel sprint orchestration to a BMad project.
 
 **What it gives you:** `mm-plo-orchestrator` runs the v7 ticket board in rounds. Each round it builds every ready story in parallel, each in its own Claude Code worktree, merges the branches to `main`, reviews them, and reports to Sofia, who marks the stories. It repeats until nothing is ready.
 
@@ -60,13 +60,7 @@ Run the same `npx skills add` command again, then `bmad setup mplo`.
 
 ## Development
 
-This section is only relevant if you are modifying or building this addon itself — not for regular use. The addon is built and validated using [BMad Builder](https://github.com/bmad-code-org/bmad-builder), which provides the build toolchain for this repo. To keep both BMad Builder and the addon's own skills in sync inside this repo:
-
-```bash
-npx bmad-method install --custom-source https://github.com/bmad-code-org/bmad-builder,https://github.com/molenaar/mm-plo-addon --tools claude-code --yes --action update
-```
-
-The difference from the Update command above is the additional `https://github.com/bmad-code-org/bmad-builder` source — that pulls in the builder tools needed to work on the addon. You do not need this when using the addon in a project.
+Only relevant if you modify this addon. It is authored and checked with the BMAD v7 Toolsmith (`bmad-toolsmith`, from `bmad-code-org/BMAD-METHOD/skills/toolsmith`). Run its `validate_manifests.py` and `scan_paths.py` checks, and `_bmad/scripts/stamp_release.py --check`, before a release.
 
 ## License
 
