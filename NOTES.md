@@ -5,6 +5,17 @@ formalized (tests, docs, versioning, release) when you're back in this repo.
 
 ---
 
+## 2026-11-30 — 2.0.0 released; docs simplified
+
+**Change:** 2.0.0 is pushed, tagged and released, tested on BMAD 7.1.0 with
+harness worktree isolation. README and `docs/build-integration.md` now show the
+BMAD default flow (Amelia, one story at a time) next to the PLO flow.
+`docs/upstream-findings.md` lists what we saw in `bmad-build-auto` under
+parallel worktrees. The "Open" paragraph in the entry below is answered: see the
+release notes for known issues.
+
+---
+
 ## 2026-11-28 — mm-plo-orchestrator 2.0.0: rewritten as a thin rounds loop on the v7 ticket system
 
 **Change:** `mm-plo-orchestrator` is now a rounds loop over `tickets.py next`:

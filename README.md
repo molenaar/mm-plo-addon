@@ -1,49 +1,35 @@
 # mm-plo-addon
 
-A [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) addon, authored with the BMAD v7 Toolsmith, that adds tracker-first parallel sprint orchestration to a BMad project.
+A [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) v7 addon with one skill, `mm-plo-orchestrator` (PLO). It builds every ready story at the same time instead of one after another.
 
-**What it gives you:** `mm-plo-orchestrator` runs the v7 ticket board in rounds. Each round it builds every ready story in parallel, each in its own Claude Code worktree, merges the branches to `main`, reviews them, and reports to Sofia, who marks the stories. It repeats until nothing is ready.
+This addon is a bridge. It is meant to be used until BMAD offers parallel builds itself. When that happens, use BMAD's own and retire this addon.
 
-**Why use it:** once Sofia has readied tickets, this turns execution from "wait for story 1 to finish before starting story 2" into several stories building at once, with the ticket tree as the only state.
+It is already thinner than the v6 version: BMAD v7 took over the ticket board, the build and the review, so the skill is now about 40% of its 1.5.0 size. PLO only keeps what BMAD does not do yet.
 
-## What’s inside
+## What BMAD does, and what PLO adds
 
-- `skills/mm-plo-orchestrator/` — the rounds loop (see [docs/build-integration.md](docs/build-integration.md))
-- `.claude-plugin/marketplace.json` — standalone distribution manifest at repo root
+BMAD builds one ticket per run with `bmad-build-auto`. To work through a list, BMAD's Amelia runs the ready stories one at a time, in order. PLO takes the same seat and runs them side by side, each in its own Claude Code worktree, then merges them to `main` one at a time. The worker is the same in both.
 
-## Stories run in parallel
-
-Each round starts with `tickets.py next`. Every `ready_to_start` story, meaning every story whose prerequisites are done or in review, gets its own worktree (`isolation: "worktree"`) and its own subagent running `bmad-build-auto` on that ticket. Dependencies live in the tickets (`after`), not in a separate map. A story that depends on another starts in a later round, once Sofia has marked its prerequisite.
-
-Each round then:
-
-1. merges the built branches to `main` one at a time, running each story's test after its merge and stopping on a conflict;
-2. reviews each merged story from the parent session, with one inspection-only subagent per story, and checks every finding before counting it;
-3. reports to Sofia, who marks the stories, and starts the next round.
-
-When nothing is ready it lists the blocked and in-progress tickets instead of just stopping. Every halt appears in the round report.
-
-## Tutorial
-
-New to this addon? [docs/tutorial.md](docs/tutorial.md) walks through installing it and running a full round.
-
-## Suggested setup: two terminals
-
-**Terminal 1 — the orchestrator**
-
-```
-/mm-plo-orchestrator --headless
+```mermaid
+flowchart LR
+    S["Sofia:<br/>stories ready"] --> AM["BMAD default: Amelia<br/>one story at a time"]
+    S --> PL["PLO<br/>all ready stories per round"]
+    AM --> W["bmad-build-auto<br/>one worker"]
+    PL --> P["bmad-build-auto<br/>one worker per story,<br/>each in its own worktree"]
+    P --> M["PLO: check, merge,<br/>test, review"]
+    W --> D["You check,<br/>Sofia marks done"]
+    M --> D
 ```
 
-Each round ends with a closure line, `ROUND {N} | done | in-progress | review | retros: n/a | churn`, so you can follow progress. `churn: detected` or `churn: rate-limit` means action is needed sooner. Reports are written under `_bmad-output/orchestration`.
+| Job | BMAD v7 | PLO |
+|---|---|---|
+| Build one ticket | `bmad-build-auto` | Uses it as it is |
+| Pick the next tickets | Amelia, in order | All ready tickets per round |
+| Run several at once | Not described in the docs | One worktree per story |
+| Merge and re-test | Not needed with one working tree | One merge at a time, test after each |
+| Mark a story done | You, through Sofia | You, through Sofia |
 
-**Terminal 2 — Sofia, on demand**
-
-```
-/bmad-agent-po
-```
-
-Keep Sofia live: the orchestrator finds her with `ListAgents` and sends each round's outcome with `SendMessage`, and she marks the stories. With no live PO session it writes the outcome to `po-report-N.md` in the round folder, and keeps going unless something needs a mark (a halt, a patch, or a ticket that does not read `built`). Other personas can run the same way, on demand.
+The full comparison and the round in detail: [docs/build-integration.md](docs/build-integration.md).
 
 ## Install
 
@@ -52,11 +38,41 @@ npx skills add molenaar/mm-plo-addon --skill mm-plo-orchestrator
 bmad setup mplo
 ```
 
-Requires BMAD 7.1.0 or later and the Claude Code setting `worktree.baseRef: "head"`, so workers branch from your local `HEAD`. See `skills/mm-plo-orchestrator/help/help.md` for the full prerequisites.
+To update, run the same two commands again.
 
-## Update
+You need:
 
-Run the same `npx skills add` command again, then `bmad setup mplo`.
+- BMAD 7.1.0 or later.
+- The Claude Code setting `worktree.baseRef: "head"`, so workers branch from your local `HEAD`.
+- The ticket tree and the skills tracked in the repo, or listed in a `.worktreeinclude` file.
+
+Details: [help.md](skills/mm-plo-orchestrator/help/help.md).
+
+## Use
+
+Open two terminals.
+
+| Terminal | Command | What it does |
+|---|---|---|
+| 1 | `/mm-plo-orchestrator --headless` | Runs the rounds until nothing is ready |
+| 2 | `/bmad-agent-po` | Sofia marks the stories and readies the next ones |
+
+Each round PLO:
+
+1. reads the ready stories from `tickets.py next`;
+2. starts one `bmad-build-auto` worker per story, each in its own worktree;
+3. waits for the workers, checks their work, and merges to `main` one story at a time, running the story's test after each merge;
+4. reviews each merged story;
+5. reports to Sofia, or to `po-report-N.md` when she is not running.
+
+A story that depends on another starts in a later round. Reports are written under `_bmad-output/orchestration`. PLO never marks a story done.
+
+A first run, step by step: [docs/tutorial.md](docs/tutorial.md).
+
+## Known issues and notes for the BMAD team
+
+- Known issues of 2.0.0: [release notes](https://github.com/molenaar/mm-plo-addon/releases/tag/v2.0.0).
+- What we saw in `bmad-build-auto` while running it in parallel worktrees: [docs/upstream-findings.md](docs/upstream-findings.md).
 
 ## Development
 

@@ -11,6 +11,8 @@ npx skills add molenaar/mm-plo-addon --skill mm-plo-orchestrator
 bmad setup mplo
 ```
 
+You need BMAD 7.1.0 or later and the Claude Code setting `worktree.baseRef: "head"`. The ticket tree and the skills must be tracked in the repo, or listed in a `.worktreeinclude` file.
+
 ## 2. Before your first round
 
 This addon consumes what already exists:
