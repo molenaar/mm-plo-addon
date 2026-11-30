@@ -11,7 +11,7 @@ Run the ticket board in rounds. Each round builds every ready story in its own h
 
 1. Run `uv run {project-root}/_bmad/scripts/resolve_customization.py --skill {skill-root} --project-root {project-root} --key workflow`. If it fails, stop and offer the `bmad` skill's setup or repair.
 2. Treat `{workflow.persistent_facts}` as context (`file:` entries are paths or globs).
-3. `{project_name}` is the folder name of `{project-root}`. `{round_folder}` = `{workflow.output_dir}/{workflow.output_folder_name}`, created if missing. Round `N` starts at 1, or after the highest `round-*` there. If `git check-ignore -q` says `{round_folder}` or `.claude/worktrees/` is not ignored, append it to `.git/info/exclude` and say so, so reports and worktrees never dirty `main`.
+3. `{project_name}` is the folder name of `{project-root}`. `{round_folder}` = `{workflow.output_dir}/{workflow.output_folder_name}`, created if missing. Round `N` starts at 1, or after the highest `round-*` there. If `git check-ignore -q` says `{round_folder}` or `.claude/worktrees/` is not ignored, append it to the file that `git rev-parse --git-path info/exclude` prints (never type the path) and say so, so reports and worktrees never dirty `main`.
 
 ## A round
 
@@ -25,7 +25,7 @@ A ticket with `hitl: true` or a `plan_checkpoint` on its row is not built unatte
 
 ### 2. Build
 
-Start one subagent per story with `isolation: "worktree"` and `model: {workflow.build_model}`, all in one message and blocking. The harness creates each worktree under `.claude/worktrees/` on branch `worktree-agent-<id>`, from the local `HEAD` when Claude Code's `worktree.baseRef` is `head` (required, see `help/help.md`). Its whole prompt is `Stay in your worktree; never write to the main checkout. Run bmad-build-auto on ticket <ref>.` plus the reply format below. Keep the word `ticket`: a bare ref is read as a loose description, and its plan never reaches the tree. It replies with exactly:
+Start one subagent per story with `isolation: "worktree"` and `model: {workflow.build_model}`, all in one message; the harness runs them asynchronously and sends a notice per worker. The harness creates each worktree under `.claude/worktrees/` on branch `worktree-agent-<id>`, from the local `HEAD` when Claude Code's `worktree.baseRef` is `head` (required, see `help/help.md`). Its whole prompt is `Stay in your worktree; never write to the main checkout. Run bmad-build-auto on ticket <ref>.` plus the reply format below. Keep the word `ticket`: a bare ref is read as a loose description, and its plan never reaches the tree. It replies with exactly:
 
 ```
 status: <built|blocked|halt>
@@ -60,11 +60,11 @@ Merge each finished, built branch to `main` one at a time, in ticket order, reco
 - **Plan:** `plan_landed: yes` only when `git cat-file -e HEAD:<plan>` succeeds after the story's merge commit; an untracked file, a plan not at `<plan>`, or a story not merged, is `no`.
 - **Late commits:** after the commit, `git rev-list main..<branch>` must be empty. If not, record `late-commit: <sha>` and merge the rest the same way; halt that story if that merge conflicts or fails its test.
 
-Leave every worktree and branch in place: the harness locks them and its sweep removes them. List each `<path> <branch>` in the report; never `--force`, unlock or delete them.
+Once a story is merged (`git rev-list main..<branch>` empty), remove its worktree and branch: `git worktree remove <path>`, then `git branch -d <branch>`, never `--force`. A worktree that refuses (locked, dirty) stays; list each remaining `<path> <branch>` with the reason in the report, and never unlock or delete it.
 
 ### 4. Review
 
-From this session, one subagent per merged story, `model: {workflow.review_model}`, all in one message and blocking. Use `{skill-root}/references/reviewer-prompt.md` as its prompt, with the story's `story_file` and the diff `git diff <recorded commit> HEAD` taken right after that story's commit. The reviewer inspects only: no skills, no subagents, no edits.
+From this session, one subagent per merged story, `model: {workflow.review_model}`, all in one message; wait for each reviewer's completion notice. Use `{skill-root}/references/reviewer-prompt.md` as its prompt, with the story's `story_file` and the diff `git diff <recorded commit> HEAD` taken right after that story's commit. The reviewer inspects only: no skills, no subagents, no edits.
 
 A finding counts only after you have checked it yourself against the code on `main`. Classify each checked finding: `patch` (a real defect to fix), `defer` (real, out of scope), `reject` (wrong or noise; counted, then dropped). Report each `patch` under its story as a follow-up for Sofia; do not fix it here.
 
@@ -72,7 +72,7 @@ A finding counts only after you have checked it yourself against the code on `ma
 
 Write `{round_folder}/round-{N}.md` with, per story: outcome, any halt with its `blocked_reason`, `branch`, `plan_landed`, `plan_moved`, any `late-commit`, `followups`, test result, the plan's `deferred` list, and the classified findings.
 
-Then tell Sofia, who marks the stories (`built` for a merged story with a passing test, `blocked` with a reason for a halt, a new ticket for a patch), as in **Cross-Session**. If no PO session is live, `po-report-{N}.md` is the hand-off (see **Cross-Session**): say so, and stop after the closure line, since nothing can mark the board.
+Then tell Sofia, as in **Cross-Session**, what needs a mark: a halt (`blocked`, with its reason) and a patch (a new ticket). A merged story already reads `built` from its plan; `done` is for Sofia or the user to accept. If no PO session is live, `po-report-{N}.md` is the hand-off: say so, and stop after the closure line only when something needs a mark (a halt, a patch, or a story whose ticket does not read `built`); otherwise go on.
 
 Emit the closure line, counts from `tickets.py status`. Its format is bound to the Stop-hook matcher in `help/help.md`, so keep it exact:
 
@@ -80,7 +80,7 @@ Emit the closure line, counts from `tickets.py status`. Its format is bound to t
 ROUND {N} | done: {X}/{total} | in-progress: {A} | review: {B} | retros: n/a | churn: none|detected|rate-limit
 ```
 
-`churn: detected` when the round advanced no story, or when the next `tickets.py next` returns the same buildable stories still `ready_to_start` (not counting skipped ones), meaning Sofia has not marked them yet: stop and say so. `churn: rate-limit` when an API rate limit interrupted the round. When a merged story's row had `done_checkpoint`, stop instead, with outcome `paused-done-checkpoint` for that ref; re-running the skill continues. Otherwise start round `N+1` at step 1.
+`churn: detected` when the round advanced no story, or when the next `tickets.py next` returns the same buildable stories still `ready_to_start` (not counting skipped ones), meaning nothing moved their tickets: stop and say so. `churn: rate-limit` when an API rate limit interrupted the round. When a merged story's row had `done_checkpoint`, stop instead, with outcome `paused-done-checkpoint` for that ref; re-running the skill continues. Otherwise start round `N+1` at step 1.
 
 ## Cross-Session
 

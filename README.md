@@ -43,7 +43,7 @@ Each round ends with a closure line, `ROUND {N} | done | in-progress | review | 
 /bmad-agent-po
 ```
 
-Keep Sofia live: the orchestrator finds her with `ListAgents` and sends each round's outcome with `SendMessage`, and she marks the stories. With no live PO session it writes the outcome to a report file in the round folder and stops, because nothing can mark the board. Other personas can run the same way, on demand.
+Keep Sofia live: the orchestrator finds her with `ListAgents` and sends each round's outcome with `SendMessage`, and she marks the stories. With no live PO session it writes the outcome to `po-report-N.md` in the round folder, and keeps going unless something needs a mark (a halt, a patch, or a ticket that does not read `built`). Other personas can run the same way, on demand.
 
 ## Install
 

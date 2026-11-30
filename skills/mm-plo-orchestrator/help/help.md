@@ -8,7 +8,7 @@ It covers only the active initiative (`active_initiative` in `_bmad/custom/confi
 
 Stories end a round at `built` or `review`. `done` needs Sofia's or the user's acceptance, so a goal of `done: X/X` waits for that.
 
-The round folder `_bmad-output/orchestration` is untracked output. PLO adds it, and `.claude/worktrees/`, to `.git/info/exclude`, so reports and worktrees never dirty `main`. Merged worktrees and branches (`worktree-agent-<id>`) are locked by the harness and left for its sweep; PLO lists them in the report and never forces or removes them.
+The round folder `_bmad-output/orchestration` is untracked output. PLO adds it, and `.claude/worktrees/`, to the repo's `info/exclude` file, so reports and worktrees never dirty `main`. After a story is merged PLO removes its worktree and `worktree-agent-<id>` branch with a plain `git worktree remove` and `git branch -d`. A worktree that refuses (locked, dirty) is left in place and listed in the report; PLO never forces, unlocks or deletes it. The harness sweep removes the rest.
 
 ## Prerequisites
 
